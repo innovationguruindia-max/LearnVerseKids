@@ -53,6 +53,7 @@ class LearnVerseApp {
     // Step 1: Initialize audio
     this._updateLoading(10, 'Setting up audio...');
     this.audioEngine = new AudioEngine();
+    this._loadSettings();
 
     // Step 2: Initialize 3D scene
     this._updateLoading(30, 'Building AR world...');
@@ -69,6 +70,7 @@ class LearnVerseApp {
     this._updateLoading(80, 'Loading learning modules...');
     this.gameEngine = new GameEngine(this.sceneEngine, this.audioEngine);
     this._connectGameCallbacks();
+    this._applySavedDifficulty();
 
     // Step 5: Ready
     this._updateLoading(100, 'Ready to learn!');
@@ -141,18 +143,22 @@ class LearnVerseApp {
 
     this.dom.difficultySelect.addEventListener('change', (e) => {
       this.gameEngine.setDifficulty(e.target.value);
+      this._saveSettings();
     });
 
     this.dom.soundToggle.addEventListener('change', (e) => {
       this.audioEngine.setSoundEnabled(e.target.checked);
+      this._saveSettings();
     });
 
     this.dom.musicToggle.addEventListener('change', (e) => {
       this.audioEngine.setMusicEnabled(e.target.checked);
+      this._saveSettings();
     });
 
     this.dom.themeSelect.addEventListener('change', (e) => {
       this._setTheme(e.target.value);
+      this._saveSettings();
     });
   }
 
@@ -489,6 +495,63 @@ class LearnVerseApp {
     });
 
     this.dom.themeSelect.value = themeId;
+  }
+
+  // ============================================
+  // SETTINGS PERSISTENCE
+  // Parent choices (theme, difficulty, sound, music) are remembered
+  // between sessions instead of resetting on every reload.
+  // ============================================
+
+  _loadSettings() {
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem('lvl:settings') || 'null');
+    } catch (e) {
+      saved = null;
+    }
+    if (!saved) return;
+
+    if (saved.theme) {
+      this.currentTheme = saved.theme;
+      document.body.setAttribute('data-theme', saved.theme);
+    }
+    if (typeof saved.soundEnabled === 'boolean') {
+      this.audioEngine.setSoundEnabled(saved.soundEnabled);
+      this.dom.soundToggle.checked = saved.soundEnabled;
+    }
+    if (typeof saved.musicEnabled === 'boolean') {
+      this.audioEngine.setMusicEnabled(saved.musicEnabled);
+      this.dom.musicToggle.checked = saved.musicEnabled;
+    }
+    if (saved.difficulty) {
+      this.dom.difficultySelect.value = saved.difficulty;
+    }
+  }
+
+  // Applied after the game engine exists (see init step 4)
+  _applySavedDifficulty() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('lvl:settings') || 'null');
+      if (saved && saved.difficulty) {
+        this.gameEngine.setDifficulty(saved.difficulty);
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  _saveSettings() {
+    try {
+      localStorage.setItem('lvl:settings', JSON.stringify({
+        theme: this.currentTheme,
+        difficulty: this.dom.difficultySelect.value,
+        soundEnabled: this.dom.soundToggle.checked,
+        musicEnabled: this.dom.musicToggle.checked,
+      }));
+    } catch (e) {
+      // Storage unavailable (private mode / quota) — silently ignore
+    }
   }
 
   // ============================================
